@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="sr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kopiraj – jedno dugme</title>
+<style>
+  :root { --bg:#0b0b0b; --fg:#eaeaea; --ok:#16a34a; --warn:#f59e0b; }
+  html,body{height:100%;margin:0}
+  body{display:grid;place-items:center;background:var(--bg);color:var(--fg);font:18px/1.5 system-ui, -apple-system, Segoe UI, Roboto, Arial}
+  #wrap{display:flex;flex-direction:column;align-items:center;gap:18px}
+  #copyBtn{
+    width:110px;height:110px;border-radius:9999px;border:0;cursor:pointer;
+    font-size:34px;background:var(--ok);color:white;box-shadow:0 10px 30px rgba(0,0,0,.45);
+    user-select:none; transition:transform .06s ease-in-out;
+  }
+  #copyBtn:active{transform:scale(.96)}
+  #status{min-height:1.4em;opacity:.9}
+  #edit{
+    position:fixed;top:10px;right:12px;background:transparent;border:0;color:#bbb;cursor:pointer;
+    font-size:20px;opacity:.7
+  }
+  #edit:hover{opacity:1}
+  dialog{border:1px solid #333;background:#151515;color:#eee;border-radius:12px;padding:16px 18px}
+  textarea{
+    width:min(88vw,640px);max-width:640px;background:#0e0e0e;color:#eee;border:1px solid #333;border-radius:10px;
+    padding:10px 12px;font:16px/1.4 system-ui;height:170px;resize:vertical
+  }
+  .row{display:flex;gap:10px;justify-content:flex-end;margin-top:12px}
+  .btn{background:#2d2d2d;color:#eee;border:1px solid #3a3a3a;border-radius:10px;padding:8px 14px;cursor:pointer}
+  .btn.primary{background:#1f6feb;border-color:#2b88ff}
+</style>
+<button id="edit" title="Promeni tekst (po izboru)">✎</button>
+<div id="wrap">
+  <button id="copyBtn" type="button" aria-label="Kopiraj">📋</button>
+  <div id="status"></div>
+</div>
+
+<dialog id="dlg">
+  <form method="dialog">
+    <p style="margin-top:0">Unesi tekst koji treba da se kopira (sačuvaćemo ga za sledeći put):</p>
+    <textarea id="txt"></textarea>
+    <div class="row">
+      <button class="btn" value="cancel">Otkaži</button>
+      <button class="btn primary" value="ok">Sačuvaj</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+(function(){
+  const KEY = "kopiraj:text";
+  const status = document.getElementById('status');
+  const btn = document.getElementById('copyBtn');
+  const dlg = document.getElementById('dlg');
+  const txt = document.getElementById('txt');
+  const edit = document.getElementById('edit');
+
+  const DEFAULT_TEXT = "Ovde ide tvoj tekst za kopiranje. Klik na veliko dugme 📋 će kopirati baš ovo.\nMožeš promeniti klikom na ✎ gore desno.";
+
+  function getText(){
+    try { return localStorage.getItem(KEY) || DEFAULT_TEXT; } catch(_){ return DEFAULT_TEXT; }
+  }
+  function setText(s){
+    try { localStorage.setItem(KEY, s); } catch(_){}
+  }
+
+  async function copyText(s){
+    try{
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(s); return true;
+      }
+    }catch(_){}
+    try{
+      const ta = document.createElement('textarea');
+      ta.value = s;
+      ta.setAttribute('readonly','');
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      ta.setSelectionRange(0, ta.value.length);
+      const ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      return ok;
+    }catch(e){
+      return false;
+    }
+  }
+
+  async function doCopy(){
+    const TEXT = getText();
+    const prev = btn.textContent;
+    const ok = await copyText(TEXT);
+    btn.textContent = ok ? "✅" : "⚠️";
+    status.textContent = ok ? "Kopirano. Sada samo zalepi (Ctrl/⌘+V)." : "Nije uspelo – dozvoli kopiranje i probaj opet.";
+    setTimeout(()=>{ btn.textContent = prev; status.textContent=""; }, 1200);
+  }
+
+  btn.addEventListener('click', doCopy, {passive:true});
+
+  edit.addEventListener('click', ()=>{
+    txt.value = getText();
+    dlg.showModal();
+  }, {passive:true});
+
+  dlg.addEventListener('close', ()=>{
+    if (dlg.returnValue === "ok"){
+      const v = txt.value || "";
+      setText(v);
+      status.textContent = "Sačuvano.";
+      setTimeout(()=>{ status.textContent = ""; }, 900);
+    }
+  });
+})();
+</script>
+</html>
